@@ -29,6 +29,7 @@ Table of Contents
   - [Tailoring to Your Environment](#tailoring-to-your-environment)
   - [Testing the Profile Controls](#testing-the-profile-controls)
 - [Running the Profile](#running-the-profile)
+  - [Running Locally on Windows with mise] 
   - [Directly from Github](#directly-from-github)
   - [Using a local Archive copy](#using-a-local-archive-copy)
   - [Different Run Options](#different-run-options)
@@ -200,6 +201,233 @@ Ensure the controls are ready to be committed into the repo:
 ```
 
 ## Running the Profile
+
+### Running locally on Windows with mise
+
+mise manages the project's Ruby version and provides shortcuts for installing
+dependencies, validating the profile, and running assessments.
+
+#### Prerequisites
+
+- Windows 11 for the local assessment.
+- Git and mise installed.
+- A local copy of this repository.
+- Internet access for downloading tools and dependencies during setup.
+
+To install Git and mise using PowerShell:
+
+```powershell
+winget install --id Git.Git --exact
+winget install --id jdx.mise --exact
+```
+
+Close and reopen PowerShell after installation.
+
+If you have not downloaded the repository:
+
+```powershell
+git clone https://github.com/mitre/microsoft-windows-11-stig-baseline.git
+cd microsoft-windows-11-stig-baseline
+```
+
+Otherwise, open PowerShell in your existing repository folder.
+
+#### Setting up the project
+
+Review `mise.toml` and `Gemfile`, then run these commands individually:
+
+```powershell
+mise trust
+mise install
+mise run setup
+```
+
+- `mise trust` permits mise to use the project's configuration.
+- `mise install` installs the Ruby version specified in `mise.toml`.
+- `mise run setup` runs Bundler to install the project's Ruby dependencies.
+  When present, `Gemfile.lock` supplies the locked dependency versions.
+
+Wait for dependency installation to finish successfully before continuing.
+
+Verify the selected Ruby version and validate the profile:
+
+```powershell
+mise exec -- ruby --version
+mise run check
+```
+
+`check` validates the profile; it does not assess the computer's security settings.
+
+#### Available tasks
+
+| Command | Purpose |
+| --- | --- |
+| `mise run setup` | Install the Ruby dependencies. |
+| `mise run check` | Validate the profile. |
+| `mise run scan` | Assess the local computer, display results, and write `results.json`. |
+| `mise run inspec -- OPTIONS` | Assess the profile using caller-supplied InSpec options. |
+
+The task named `inspec` uses CINC Auditor underneath:
+
+```text
+bundle exec cinc-auditor exec .
+```
+
+The `.` selects this repository's profile. The task already includes `exec .`,
+so callers supply execution options rather than another `exec` subcommand.
+
+#### Run the local assessment
+
+Open PowerShell as administrator and navigate to the repository folder.
+
+For a scan using the default output filename:
+
+```powershell
+mise run scan
+```
+
+To choose an output filename:
+
+```powershell
+mise run inspec -- --reporter=cli json:localhost-results.json
+```
+
+Without a remote target option, the assessment runs against the same Windows
+computer on which you execute the command.
+
+The standalone `--` separates mise's arguments from the options forwarded
+to CINC Auditor. Keep a space on both sides of this separator.
+
+#### Common execution options
+
+| Option | Purpose |
+| --- | --- |
+| `--reporter=cli` | Display results in the terminal. |
+| `--reporter=json:results.json` | Write results to a JSON file. |
+| `--reporter=cli json:results.json` | Display results and write a JSON file. |
+| `--input-file=inputs.yml` | Load inputs from an existing YAML file. |
+| `--input name=value` | Supply a profile input on the command line. |
+| `--controls CONTROL_ID` | Run a specific control. |
+| `--help` | Display available execution options. |
+
+Use input names and value types expected by the profile. Review `inspec.yml`
+and the relevant control code when preparing environment-specific inputs.
+
+#### Examples
+
+Display results and save a report with a custom filename:
+
+```powershell
+mise run inspec -- --reporter=cli json:my-results.json
+```
+
+Save JSON without the terminal results reporter:
+
+```powershell
+mise run inspec -- --reporter=json:my-results.json
+```
+
+Use an existing input file:
+
+```powershell
+mise run inspec -- --input-file=inputs.yml --reporter=cli json:my-results.json
+```
+
+Use an input-file path containing spaces:
+
+```powershell
+mise run inspec -- --input-file="C:\Assessment Files\inputs.yml" --reporter=cli json:my-results.json
+```
+
+Run one control, replacing `CONTROL_ID` with an actual ID from the profile:
+
+```powershell
+mise run inspec -- --controls CONTROL_ID --reporter=cli json:single-control-results.json
+```
+
+Show execution help:
+
+```powershell
+mise run inspec -- --help
+```
+
+Output filenames and input options can be changed on each run without editing
+`mise.toml`. Run the examples from the repository folder. Reusing an output
+filename replaces the previous report.
+
+#### View results in Heimdall
+
+After the assessment finishes, confirm that the output file exists:
+
+```powershell
+Get-Item .\localhost-results.json
+```
+
+Use the filename you selected if it differs from this example.
+
+Load the JSON file into your team's Heimdall instance to explore passed,
+failed, and skipped controls.
+
+Failed controls can produce a nonzero exit status even when the assessment
+finishes and writes a report. Review the final summary and any execution
+errors before interpreting the findings.
+
+#### Troubleshooting
+
+**MSYS2 is missing**
+
+Some Ruby dependencies require native build tools. If setup reports that
+MSYS2 is unavailable, run:
+
+```powershell
+mise exec -- ridk install
+```
+
+Follow the prompts to install MSYS2 and its development toolchain, then retry:
+
+```powershell
+mise run setup
+```
+
+If the installer attempts to download an unavailable MSYS2 release, install
+MSYS2 from https://www.msys2.org/ and then run:
+
+```powershell
+mise exec -- ridk install 3
+mise run setup
+```
+
+**Dependency installation fails**
+
+Capture the installation output for diagnosis:
+
+```powershell
+mise exec -- bundle install --jobs=1 --no-color > setup-log.txt 2>&1
+```
+
+Inspect the end of the log:
+
+```powershell
+Get-Content setup-log.txt -Tail 40
+```
+
+Resolve setup errors before running profile validation or assessments.
+
+**A profile input has no value**
+
+Inspect the named input in `inspec.yml` and the relevant controls. Supply an
+appropriate value through an input file or `--input` when required. Do not
+invent a value merely to suppress the warning.
+
+**InSpec treats an option as a profile name**
+
+Check the command's spacing. Options such as `--reporter=cli` and
+`--input-file=inputs.yml` must not contain a space between the two hyphens
+and the option name.
+
+Keep generated reports, setup logs, and machine-specific input files out of
+commits unless they are intentionally part of the contribution.
+
 
 ### Directly from Github
 
