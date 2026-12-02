@@ -1,9 +1,24 @@
 [tools]
 ruby = "3.4.13"
 
+[env]
+# Generate bundler binstubs into ./.bin on every `bundle install` and put them
+# on PATH. This lets `cinc-auditor <any flags>` run without a `bundle exec` or
+# `mise run` prefix while still resolving exactly what Gemfile.lock pins.
+# Dot-prefixed on purpose: `cinc-auditor archive` bundles every non-dotfile in
+# the profile directory, so a plain ./bin would ship binstubs to consumers.
+BUNDLE_BIN = ".bin"
+_.path = [".bin"]
+
 [tasks.setup]
 description = "Install the Ruby packages listed in Gemfile"
-run = "bundle install"
+run = [
+  "bundle install",
+  # Keep the lockfile resolvable on every platform our devs and CI use, so that
+  # nobody's `bundle install` dirties Gemfile.lock just by being on a different
+  # OS. Re-adding an existing platform is a no-op, so this is safe every run.
+  "bundle lock --add-platform arm64-darwin x86_64-darwin x64-mingw-ucrt x86_64-linux aarch64-linux",
+]
 
 [tasks.check]
 description = "Validate the InSpec profile"
@@ -15,4 +30,4 @@ run = "bundle exec cinc-auditor exec . --reporter cli json:results.json"
 
 [tasks.inspec]
 description = "Run the local profile with custom InSpec options"
-run = "bundle exec cinc-auditor exec."
+run = "bundle exec cinc-auditor exec ."
