@@ -22,12 +22,12 @@ run = [
 
 [tasks.check]
 description = "Validate the InSpec profile"
-run = "bundle exec cinc-auditor check ."
+run = "cinc-auditor check ."
 
 [tasks.scan]
 description = "Scan the local computer and save results.json"
-run = "bundle exec cinc-auditor exec . --reporter cli json:results.json"
+run = "cinc-auditor exec . --reporter cli json:results.json"
 
 [tasks.inspec]
 description = "Run the local profile with custom InSpec options"
-run = "bundle exec cinc-auditor exec ."
+run = "cinc-auditor exec ."
