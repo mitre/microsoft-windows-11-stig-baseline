@@ -20,18 +20,6 @@ run = [
   "bundle lock --add-platform arm64-darwin x86_64-darwin x64-mingw-ucrt x86_64-linux aarch64-linux",
 ]
 
-[tasks.check]
-description = "Validate the InSpec profile"
-run = "cinc-auditor check ."
-
-[tasks.scan]
-description = "Scan the local computer and save results.json"
-run = "cinc-auditor exec . --reporter cli json:results.json"
-
-[tasks.inspec]
-description = "Run the local profile with custom InSpec options"
-run = "cinc-auditor exec ."
-
 [tasks.lint]
 description = "Run the RuboCop linter over the profile"
 run = "rubocop --display-cop-names --no-color --parallel"
@@ -43,4 +31,5 @@ run = "rubocop --autocorrect --display-cop-names --no-color"
 
 [tasks.pre-commit]
 description = "Pre-commit checks: lint plus profile validation"
-depends = ["lint", "check"]
+depends = ["lint"]
+run = "cinc-auditor check ."

@@ -164,56 +164,34 @@ Chef InSpec Resources:
 - [InSpec Inputs](https://docs.chef.io/inspec/profiles/inputs/).
 - [inspec.yml](https://docs.chef.io/inspec/profiles/inspec_yml/).
 
-### Testing the Profile Controls
+### Developing the Profile
 
-This repository uses [mise](https://mise.jdx.dev/) to manage the Ruby toolchain
-and the development tasks. mise pins the Ruby version in `mise.toml`, and Bundler
-resolves the gems from `Gemfile.lock`, so every contributor runs the same
-versions on macOS, Windows, and Linux.
+If you are a developer and you need to edit or update the control files, you can set up the project for development.
+
+While simply executing the profile can be done using a prepackaged distribution of InSpec/CINC Auditor (see [InSpec (CINC-auditor) setup](#inspec-cinc-auditor-setup)), developers often want to install additional Ruby gems or more directly manage dependencies. This profile uses [mise](https://mise.jdx.dev/) to manage the Ruby version and the project's gems. 
+
+Install mise ([Windows](#running-locally-on-windows-with-mise),
+[macOS and Linux](https://mise.jdx.dev/getting-started.html)); you do not need
+to install Ruby yourself.
 
 #### Requirements
 
-- Git and mise. For Windows, see
-  [Running locally on Windows with mise](#running-locally-on-windows-with-mise).
-  For macOS and Linux, see the
-  [mise installation guide](https://mise.jdx.dev/getting-started.html).
-- Internet access the first time you set up, to download Ruby and the gems.
+See [Setting up the project](#setting-up-the-project).
 
-You do not need to install Ruby yourself; mise provides the version pinned in
-`mise.toml`. From the repository folder:
+#### Developer Commands
 
 ```bash
-mise trust
-mise install
-mise run setup
-```
-
-#### Testing Commands
-
-Linting and validating controls:
-
-```bash
-mise run check       # Validate the InSpec profile
+cinc-auditor check . # Validate the InSpec profile
 mise run lint        # Run the RuboCop linter
 mise run lint-fix    # Autocorrect RuboCop offenses (only when it is safe)
-mise run pre-commit  # Run the linter and the profile validation together
+mise run pre-commit  # Lint and validate; run before committing
 ```
-
-Ensure the controls are ready to be committed into the repo:
-
-```bash
-mise run pre-commit
-```
-
-These tasks resolve the gem versions recorded in `Gemfile.lock`, and they load
-the project environment themselves, so they work whether or not mise is
-activated in your shell.
 
 ## Running the Profile
 
 ### Running locally on Windows with mise
 
-mise manages the project's Ruby version and provides shortcuts for installing
+The mise tool manages the project's Ruby version and provides shortcuts for installing
 dependencies, validating the profile, and running assessments.
 
 #### Prerequisites
@@ -267,34 +245,22 @@ From the repository folder, activate mise in the current PowerShell session:
 mise activate pwsh | Out-String | Invoke-Expression
 ```
 
-Wait for the prompt to return before entering the next command.
-
-Activation makes the project's Ruby and local command launchers available
-to PowerShell. Repeat this step whenever you open a new PowerShell window,
-including an administrator window, unless you have already configured
-automatic mise activation in your PowerShell profile.
-
-To activate mise automatically in every new window, add it to your PowerShell
-profile once:
+Repeat this in every new window, including administrator windows, or activate
+automatically by adding it to your PowerShell profile once:
 
 ```powershell
 if (-not (Test-Path $PROFILE)) { New-Item -ItemType File -Path $PROFILE -Force }
 Add-Content $PROFILE 'mise activate pwsh | Out-String | Invoke-Expression'
 ```
 
-Open a new PowerShell window afterwards for the change to take effect.
+See [mise's shell setup docs](https://mise.jdx.dev/getting-started.html) for
+other shells.
 
-Use `pwsh` if `$PSVersionTable.PSEdition` reports `Core` (PowerShell 7 and
-later), or `powershell` if it reports `Desktop` (Windows PowerShell 5.1). mise
-generates a different hook for each, and it cannot detect the shell on Windows,
-so the name must be supplied. If the profile line appears to have no effect,
-check `Get-ExecutionPolicy`; a restricted policy prevents the profile from
-running at all, and `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-is the usual remedy.
+Without activation, the mise-managed `cinc-auditor` is not on `PATH`. `mise run` tasks still work.
 
-Without activation, the project's commands are not on `PATH`. PowerShell
-reports that `cinc-auditor` is not a recognized cmdlet, and the launcher in
-`.bin-win` cannot find Ruby. `mise run` tasks are unaffected.
+After activation, you should be able to run `cinc auditor` within this directory, and it
+will use the mise-managed list of gems as a virtual environment, allowing you tighter
+control over which gem versions you are using during development.
 
 Verify the selected Ruby version, command location, and CINC Auditor version:
 
@@ -402,25 +368,11 @@ The repository also provides tasks for common operations:
 | Command | Purpose |
 | --- | --- |
 | `mise run setup` | Install dependencies and prepare the project's launchers and lockfile platforms. |
-| `mise run check` | Validate the profile. |
-| `mise run scan` | Assess the local computer, display results, and write `results.json`. |
-| `mise run inspec -- OPTIONS` | Assess the profile using caller-supplied InSpec options. |
 | `mise run lint` | Run the RuboCop linter. |
 | `mise run lint-fix` | Autocorrect safe RuboCop offenses. |
 | `mise run pre-commit` | Run the linter and the profile validation together. |
 
-For example:
-
-```powershell
-mise run inspec -- --reporter=cli json:custom-results.json
-```
-
-The `inspec` task already includes `exec .`, so supply execution options
-rather than another `exec` subcommand.
-
-The standalone `--` separates mise's arguments from the options forwarded
-to CINC Auditor. Keep a space on both sides of this separator. This
-separator is not needed when invoking `cinc-auditor` directly.
+Run assessments with `cinc-auditor` directly, as shown above.
 
 mise tasks load the project's environment themselves. Shell activation is
 needed for the direct commands shown above.
