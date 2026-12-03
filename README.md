@@ -29,7 +29,7 @@ Table of Contents
   - [Tailoring to Your Environment](#tailoring-to-your-environment)
   - [Testing the Profile Controls](#testing-the-profile-controls)
 - [Running the Profile](#running-the-profile)
-  - [Running Locally on Windows with mise] 
+  - [Running Locally on Windows with mise](#running-locally-on-windows-with-mise)
   - [Directly from Github](#directly-from-github)
   - [Using a local Archive copy](#using-a-local-archive-copy)
   - [Different Run Options](#different-run-options)
@@ -244,59 +244,68 @@ mise run setup
 
 - `mise trust` permits mise to use the project's configuration.
 - `mise install` installs the Ruby version specified in `mise.toml`.
-- `mise run setup` runs Bundler to install the project's Ruby dependencies.
-  When present, `Gemfile.lock` supplies the locked dependency versions.
+- `mise run setup` installs the project's Ruby dependencies, generates local Bundler launchers, and adds the configured Windows, MacOS, and Linux platforms to 'Gemfile.lock'
 
-Wait for dependency installation to finish successfully before continuing.
+The lockfile records dependency versions and platform variants. Adding platforms does not install every platform's packages on your computer.
 
-Verify the selected Ruby version and validate the profile:
+Wait for setup to finish successfully before continuing
+
+#### Activating mise in PowerShell
+
+From the repository folder, activate mise in the current PowerShell session:
 
 ```powershell
-mise exec -- ruby --version
-mise run check
+mise activate pwsh | Out-String | Invoke-Expression
 ```
 
-`check` validates the profile; it does not assess the computer's security settings.
+Wait for the prompt to return before entering the next command.
 
-#### Available tasks
+Activation makes the project's Ruby and local command launchers available
+to PowerShell. Repeat this step whenever you open a new PowerShell window,
+including an administrator window, unless you have already configured
+automatic mise activation in your PowerShell profile.
 
-| Command | Purpose |
-| --- | --- |
-| `mise run setup` | Install the Ruby dependencies. |
-| `mise run check` | Validate the profile. |
-| `mise run scan` | Assess the local computer, display results, and write `results.json`. |
-| `mise run inspec -- OPTIONS` | Assess the profile using caller-supplied InSpec options. |
+Verify the selected Ruby version, command location, and CINC Auditor version:
 
-The task named `inspec` uses CINC Auditor underneath:
-
-```text
-bundle exec cinc-auditor exec .
+```powershell
+ruby --version
+Get-Command cinc-auditor
+cinc-auditor --version
 ```
 
-The `.` selects this repository's profile. The task already includes `exec .`,
-so callers supply execution options rather than another `exec` subcommand.
+The resolved CINC Auditor command should point to the project's local
+launcher rather than an unrelated installation.
+
+Validate the profile:
+
+```powershell
+cinc-auditor check .
+```
+
+`check` validates the profile; it does not assess the computer's security
+settings.
 
 #### Run the local assessment
 
-Open PowerShell as administrator and navigate to the repository folder.
-
-For a scan using the default output filename:
-
-```powershell
-mise run scan
-```
-
-To choose an output filename:
+Open PowerShell as administrator, navigate to the repository folder, and
+activate mise in that window:
 
 ```powershell
-mise run inspec -- --reporter=cli json:localhost-results.json
+mise activate pwsh | Out-String | Invoke-Expression
 ```
 
-Without a remote target option, the assessment runs against the same Windows
-computer on which you execute the command.
+Then run:
 
-The standalone `--` separates mise's arguments from the options forwarded
-to CINC Auditor. Keep a space on both sides of this separator.
+```powershell
+cinc-auditor exec . --reporter=cli json:localhost-results.json
+```
+
+This displays results in the terminal and writes a JSON report named
+`localhost-results.json`.
+
+The `.` selects the profile in the current directory. Without a remote
+target option, the assessment runs against the same Windows computer on
+which you execute the command.
 
 #### Common execution options
 
@@ -318,42 +327,69 @@ and the relevant control code when preparing environment-specific inputs.
 Display results and save a report with a custom filename:
 
 ```powershell
-mise run inspec -- --reporter=cli json:my-results.json
+cinc-auditor exec . --reporter=cli json:my-results.json
 ```
 
 Save JSON without the terminal results reporter:
 
 ```powershell
-mise run inspec -- --reporter=json:my-results.json
+cinc-auditor exec . --reporter=json:my-results.json
 ```
 
 Use an existing input file:
 
 ```powershell
-mise run inspec -- --input-file=inputs.yml --reporter=cli json:my-results.json
+cinc-auditor exec . --input-file=inputs.yml --reporter=cli json:my-results.json
 ```
 
 Use an input-file path containing spaces:
 
 ```powershell
-mise run inspec -- --input-file="C:\Assessment Files\inputs.yml" --reporter=cli json:my-results.json
+cinc-auditor exec . --input-file="C:\Assessment Files\inputs.yml" --reporter=cli json:my-results.json
 ```
 
 Run one control, replacing `CONTROL_ID` with an actual ID from the profile:
 
 ```powershell
-mise run inspec -- --controls CONTROL_ID --reporter=cli json:single-control-results.json
+cinc-auditor exec . --controls CONTROL_ID --reporter=cli json:single-control-results.json
 ```
 
 Show execution help:
 
 ```powershell
-mise run inspec -- --help
+cinc-auditor exec . --help
 ```
 
-Output filenames and input options can be changed on each run without editing
-`mise.toml`. Run the examples from the repository folder. Reusing an output
-filename replaces the previous report.
+Output filenames and input options can be changed on each run without
+editing `mise.toml`. Run the examples from the repository folder. Reusing
+an output filename replaces the previous report.
+
+#### Optional mise task shortcuts
+
+The repository also provides tasks for common operations:
+
+| Command | Purpose |
+| --- | --- |
+| `mise run setup` | Install dependencies and prepare the project's launchers and lockfile platforms. |
+| `mise run check` | Validate the profile. |
+| `mise run scan` | Assess the local computer, display results, and write `results.json`. |
+| `mise run inspec -- OPTIONS` | Assess the profile using caller-supplied InSpec options. |
+
+For example:
+
+```powershell
+mise run inspec -- --reporter=cli json:custom-results.json
+```
+
+The `inspec` task already includes `exec .`, so supply execution options
+rather than another `exec` subcommand.
+
+The standalone `--` separates mise's arguments from the options forwarded
+to CINC Auditor. Keep a space on both sides of this separator. This
+separator is not needed when invoking `cinc-auditor` directly.
+
+mise tasks load the project's environment themselves. Shell activation is
+needed for the direct commands shown above.
 
 #### View results in Heimdall
 
@@ -373,6 +409,38 @@ finishes and writes a report. Review the final summary and any execution
 errors before interpreting the findings.
 
 #### Troubleshooting
+
+**PowerShell does not recognize `cinc-auditor`**
+
+Confirm that you are in the repository folder and that `mise run setup`
+completed successfully. Activate mise in the current window:
+
+```powershell
+mise activate pwsh | Out-String | Invoke-Expression
+```
+
+Wait for the prompt to return, then retry:
+
+```powershell
+Get-Command cinc-auditor
+cinc-auditor --version
+```
+
+If the command still cannot be found, inspect the local launchers:
+
+```powershell
+Get-ChildItem .\.bin
+Get-ChildItem .\.bin-win
+```
+
+For diagnosis, check whether it works inside mise's environment:
+
+```powershell
+mise exec -- cinc-auditor --version
+```
+
+If this works while the direct command fails, check shell activation and
+PATH configuration.
 
 **MSYS2 is missing**
 
