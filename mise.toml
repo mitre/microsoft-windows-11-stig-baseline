@@ -31,3 +31,16 @@ run = "cinc-auditor exec . --reporter cli json:results.json"
 [tasks.inspec]
 description = "Run the local profile with custom InSpec options"
 run = "cinc-auditor exec ."
+
+[tasks.lint]
+description = "Run the RuboCop linter over the profile"
+run = "rubocop --display-cop-names --no-color --parallel"
+
+[tasks.lint-fix]
+description = "Autocorrect safe RuboCop offenses"
+# --parallel is incompatible with --autocorrect, so it is omitted here.
+run = "rubocop --autocorrect --display-cop-names --no-color"
+
+[tasks.pre-commit]
+description = "Pre-commit checks: lint plus profile validation"
+depends = ["lint", "check"]
