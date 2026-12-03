@@ -166,21 +166,26 @@ Chef InSpec Resources:
 
 ### Testing the Profile Controls
 
-The Gemfile provided contains all the necessary ruby dependencies for checking the profile controls.
+This repository uses [mise](https://mise.jdx.dev/) to manage the Ruby toolchain
+and the development tasks. mise pins the Ruby version in `mise.toml`, and Bundler
+resolves the gems from `Gemfile.lock`, so every contributor runs the same
+versions on macOS, Windows, and Linux.
 
 #### Requirements
 
-All action are conducted using `ruby` (gemstone/programming language). Currently `inspec`
-commands have been tested with ruby version 3.1.2. A higher version of ruby is not guaranteed to
-provide the expected results. Any modern distribution of Ruby comes with Bundler preinstalled by default.
+- Git and mise. For Windows, see
+  [Running locally on Windows with mise](#running-locally-on-windows-with-mise).
+  For macOS and Linux, see the
+  [mise installation guide](https://mise.jdx.dev/getting-started.html).
+- Internet access the first time you set up, to download Ruby and the gems.
 
-Install ruby based on the OS being used, see [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/)
-
-After installing `ruby` install the necessary dependencies by invoking the bundler command
-(must be in the same directory where the Gemfile is located):
+You do not need to install Ruby yourself; mise provides the version pinned in
+`mise.toml`. From the repository folder:
 
 ```bash
-bundle install
+mise trust
+mise install
+mise run setup
 ```
 
 #### Testing Commands
@@ -188,17 +193,21 @@ bundle install
 Linting and validating controls:
 
 ```bash
-  bundle exec rake [inspec or cinc-auditor]:check # Validate the InSpec Profile
-  bundle exec rake lint                           # Run RuboCop Linter
-  bundle exec rake lint:auto_correct              # Autocorrect RuboCop offenses (only when it's safe)
-  bundle exec rake pre_commit_checks              # Pre-commit checks
+mise run check       # Validate the InSpec profile
+mise run lint        # Run the RuboCop linter
+mise run lint-fix    # Autocorrect RuboCop offenses (only when it is safe)
+mise run pre-commit  # Run the linter and the profile validation together
 ```
 
 Ensure the controls are ready to be committed into the repo:
 
 ```bash
-  bundle exec rake pre_commit_checks
+mise run pre-commit
 ```
+
+These tasks resolve the gem versions recorded in `Gemfile.lock`, and they load
+the project environment themselves, so they work whether or not mise is
+activated in your shell.
 
 ## Running the Profile
 
@@ -264,6 +273,28 @@ Activation makes the project's Ruby and local command launchers available
 to PowerShell. Repeat this step whenever you open a new PowerShell window,
 including an administrator window, unless you have already configured
 automatic mise activation in your PowerShell profile.
+
+To activate mise automatically in every new window, add it to your PowerShell
+profile once:
+
+```powershell
+if (-not (Test-Path $PROFILE)) { New-Item -ItemType File -Path $PROFILE -Force }
+Add-Content $PROFILE 'mise activate pwsh | Out-String | Invoke-Expression'
+```
+
+Open a new PowerShell window afterwards for the change to take effect.
+
+Use `pwsh` if `$PSVersionTable.PSEdition` reports `Core` (PowerShell 7 and
+later), or `powershell` if it reports `Desktop` (Windows PowerShell 5.1). mise
+generates a different hook for each, and it cannot detect the shell on Windows,
+so the name must be supplied. If the profile line appears to have no effect,
+check `Get-ExecutionPolicy`; a restricted policy prevents the profile from
+running at all, and `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+is the usual remedy.
+
+Without activation, the project's commands are not on `PATH`. PowerShell
+reports that `cinc-auditor` is not a recognized cmdlet, and the launcher in
+`.bin-win` cannot find Ruby. `mise run` tasks are unaffected.
 
 Verify the selected Ruby version, command location, and CINC Auditor version:
 
@@ -374,6 +405,9 @@ The repository also provides tasks for common operations:
 | `mise run check` | Validate the profile. |
 | `mise run scan` | Assess the local computer, display results, and write `results.json`. |
 | `mise run inspec -- OPTIONS` | Assess the profile using caller-supplied InSpec options. |
+| `mise run lint` | Run the RuboCop linter. |
+| `mise run lint-fix` | Autocorrect safe RuboCop offenses. |
+| `mise run pre-commit` | Run the linter and the profile validation together. |
 
 For example:
 
