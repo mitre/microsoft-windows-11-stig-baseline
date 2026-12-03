@@ -8,7 +8,7 @@ ruby = "3.4.13"
 # Dot-prefixed on purpose: `cinc-auditor archive` bundles every non-dotfile in
 # the profile directory, so a plain ./bin would ship binstubs to consumers.
 BUNDLE_BIN = ".bin"
-_.path = [".bin"]
+_.path = [".bin", ".bin-win"]
 
 [tasks.setup]
 description = "Install the Ruby packages listed in Gemfile"
