@@ -57,7 +57,7 @@ Inactive accounts that have been reviewed and deemed to be required must be docu
   unless users.empty?
     users.each do |user|
       get_sids = command("wmic useraccount where \"Name='#{user}'\" get name',' sid| Findstr /v SID").stdout.strip
-      get_last = get_sids[get_sids.length - 3, 3]
+      get_last = get_sids[-3, 3]
 
       loc_space = get_sids.index(' ')
       names = get_sids[0, loc_space]

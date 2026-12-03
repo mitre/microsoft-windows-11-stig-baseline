@@ -29,6 +29,7 @@ Table of Contents
   - [Tailoring to Your Environment](#tailoring-to-your-environment)
   - [Testing the Profile Controls](#testing-the-profile-controls)
 - [Running the Profile](#running-the-profile)
+  - [Running Locally on Windows with mise](#running-locally-on-windows-with-mise)
   - [Directly from Github](#directly-from-github)
   - [Using a local Archive copy](#using-a-local-archive-copy)
   - [Different Run Options](#different-run-options)
@@ -163,43 +164,324 @@ Chef InSpec Resources:
 - [InSpec Inputs](https://docs.chef.io/inspec/profiles/inputs/).
 - [inspec.yml](https://docs.chef.io/inspec/profiles/inspec_yml/).
 
-### Testing the Profile Controls
+### Developing the Profile
 
-The Gemfile provided contains all the necessary ruby dependencies for checking the profile controls.
+If you are a developer and you need to edit or update the control files, you can set up the project for development.
+
+While simply executing the profile can be done using a prepackaged distribution of InSpec/CINC Auditor (see [InSpec (CINC-auditor) setup](#inspec-cinc-auditor-setup)), developers often want to install additional Ruby gems or more directly manage dependencies. This profile uses [mise](https://mise.jdx.dev/) to manage the Ruby version and the project's gems. 
+
+Install mise ([Windows](#running-locally-on-windows-with-mise),
+[macOS and Linux](https://mise.jdx.dev/getting-started.html)); you do not need
+to install Ruby yourself.
 
 #### Requirements
 
-All action are conducted using `ruby` (gemstone/programming language). Currently `inspec`
-commands have been tested with ruby version 3.1.2. A higher version of ruby is not guaranteed to
-provide the expected results. Any modern distribution of Ruby comes with Bundler preinstalled by default.
+See [Setting up the project](#setting-up-the-project).
 
-Install ruby based on the OS being used, see [Installing Ruby](https://www.ruby-lang.org/en/documentation/installation/)
-
-After installing `ruby` install the necessary dependencies by invoking the bundler command
-(must be in the same directory where the Gemfile is located):
+#### Developer Commands
 
 ```bash
-bundle install
-```
-
-#### Testing Commands
-
-Linting and validating controls:
-
-```bash
-  bundle exec rake [inspec or cinc-auditor]:check # Validate the InSpec Profile
-  bundle exec rake lint                           # Run RuboCop Linter
-  bundle exec rake lint:auto_correct              # Autocorrect RuboCop offenses (only when it's safe)
-  bundle exec rake pre_commit_checks              # Pre-commit checks
-```
-
-Ensure the controls are ready to be committed into the repo:
-
-```bash
-  bundle exec rake pre_commit_checks
+cinc-auditor check . # Validate the InSpec profile
+mise run lint        # Run the RuboCop linter
+mise run lint-fix    # Autocorrect RuboCop offenses (only when it is safe)
+mise run pre-commit  # Lint and validate; run before committing
 ```
 
 ## Running the Profile
+
+### Running locally on Windows with mise
+
+The mise tool manages the project's Ruby version and provides shortcuts for installing
+dependencies, validating the profile, and running assessments.
+
+#### Prerequisites
+
+- Windows 11 for the local assessment.
+- Git and mise installed.
+- A local copy of this repository.
+- Internet access for downloading tools and dependencies during setup.
+
+To install Git and mise using PowerShell:
+
+```powershell
+winget install --id Git.Git --exact
+winget install --id jdx.mise --exact
+```
+
+Close and reopen PowerShell after installation.
+
+If you have not downloaded the repository:
+
+```powershell
+git clone https://github.com/mitre/microsoft-windows-11-stig-baseline.git
+cd microsoft-windows-11-stig-baseline
+```
+
+Otherwise, open PowerShell in your existing repository folder.
+
+#### Setting up the project
+
+Review `mise.toml` and `Gemfile`, then run these commands individually:
+
+```powershell
+mise trust
+mise install
+mise run setup
+```
+
+- `mise trust` permits mise to use the project's configuration.
+- `mise install` installs the Ruby version specified in `mise.toml`.
+- `mise run setup` installs the project's Ruby dependencies, generates local Bundler launchers, and adds the configured Windows, MacOS, and Linux platforms to 'Gemfile.lock'
+
+The lockfile records dependency versions and platform variants. Adding platforms does not install every platform's packages on your computer.
+
+Wait for setup to finish successfully before continuing
+
+#### Activating mise in PowerShell
+
+From the repository folder, activate mise in the current PowerShell session:
+
+```powershell
+mise activate pwsh | Out-String | Invoke-Expression
+```
+
+Repeat this in every new window, including administrator windows, or activate
+automatically by adding it to your PowerShell profile once:
+
+```powershell
+if (-not (Test-Path $PROFILE)) { New-Item -ItemType File -Path $PROFILE -Force }
+Add-Content $PROFILE 'mise activate pwsh | Out-String | Invoke-Expression'
+```
+
+See [mise's shell setup docs](https://mise.jdx.dev/getting-started.html) for
+other shells.
+
+Without activation, the mise-managed `cinc-auditor` is not on `PATH`. `mise run` tasks still work.
+
+After activation, you should be able to run `cinc auditor` within this directory, and it
+will use the mise-managed list of gems as a virtual environment, allowing you tighter
+control over which gem versions you are using during development.
+
+Verify the selected Ruby version, command location, and CINC Auditor version:
+
+```powershell
+ruby --version
+Get-Command cinc-auditor
+cinc-auditor --version
+```
+
+The resolved CINC Auditor command should point to the project's local
+launcher rather than an unrelated installation.
+
+Validate the profile:
+
+```powershell
+cinc-auditor check .
+```
+
+`check` validates the profile; it does not assess the computer's security
+settings.
+
+#### Run the local assessment
+
+Open PowerShell as administrator, navigate to the repository folder, and
+activate mise in that window:
+
+```powershell
+mise activate pwsh | Out-String | Invoke-Expression
+```
+
+Then run:
+
+```powershell
+cinc-auditor exec . --reporter=cli json:localhost-results.json
+```
+
+This displays results in the terminal and writes a JSON report named
+`localhost-results.json`.
+
+The `.` selects the profile in the current directory. Without a remote
+target option, the assessment runs against the same Windows computer on
+which you execute the command.
+
+#### Common execution options
+
+| Option | Purpose |
+| --- | --- |
+| `--reporter=cli` | Display results in the terminal. |
+| `--reporter=json:results.json` | Write results to a JSON file. |
+| `--reporter=cli json:results.json` | Display results and write a JSON file. |
+| `--input-file=inputs.yml` | Load inputs from an existing YAML file. |
+| `--input name=value` | Supply a profile input on the command line. |
+| `--controls CONTROL_ID` | Run a specific control. |
+| `--help` | Display available execution options. |
+
+Use input names and value types expected by the profile. Review `inspec.yml`
+and the relevant control code when preparing environment-specific inputs.
+
+#### Examples
+
+Display results and save a report with a custom filename:
+
+```powershell
+cinc-auditor exec . --reporter=cli json:my-results.json
+```
+
+Save JSON without the terminal results reporter:
+
+```powershell
+cinc-auditor exec . --reporter=json:my-results.json
+```
+
+Use an existing input file:
+
+```powershell
+cinc-auditor exec . --input-file=inputs.yml --reporter=cli json:my-results.json
+```
+
+Use an input-file path containing spaces:
+
+```powershell
+cinc-auditor exec . --input-file="C:\Assessment Files\inputs.yml" --reporter=cli json:my-results.json
+```
+
+Run one control, replacing `CONTROL_ID` with an actual ID from the profile:
+
+```powershell
+cinc-auditor exec . --controls CONTROL_ID --reporter=cli json:single-control-results.json
+```
+
+Show execution help:
+
+```powershell
+cinc-auditor exec . --help
+```
+
+Output filenames and input options can be changed on each run without
+editing `mise.toml`. Run the examples from the repository folder. Reusing
+an output filename replaces the previous report.
+
+#### Optional mise task shortcuts
+
+The repository also provides tasks for common operations:
+
+| Command | Purpose |
+| --- | --- |
+| `mise run setup` | Install dependencies and prepare the project's launchers and lockfile platforms. |
+| `mise run lint` | Run the RuboCop linter. |
+| `mise run lint-fix` | Autocorrect safe RuboCop offenses. |
+| `mise run pre-commit` | Run the linter and the profile validation together. |
+
+Run assessments with `cinc-auditor` directly, as shown above.
+
+mise tasks load the project's environment themselves. Shell activation is
+needed for the direct commands shown above.
+
+#### View results in Heimdall
+
+After the assessment finishes, confirm that the output file exists:
+
+```powershell
+Get-Item .\localhost-results.json
+```
+
+Use the filename you selected if it differs from this example.
+
+Load the JSON file into your team's Heimdall instance to explore passed,
+failed, and skipped controls.
+
+Failed controls can produce a nonzero exit status even when the assessment
+finishes and writes a report. Review the final summary and any execution
+errors before interpreting the findings.
+
+#### Troubleshooting
+
+**PowerShell does not recognize `cinc-auditor`**
+
+Confirm that you are in the repository folder and that `mise run setup`
+completed successfully. Activate mise in the current window:
+
+```powershell
+mise activate pwsh | Out-String | Invoke-Expression
+```
+
+Wait for the prompt to return, then retry:
+
+```powershell
+Get-Command cinc-auditor
+cinc-auditor --version
+```
+
+If the command still cannot be found, inspect the local launchers:
+
+```powershell
+Get-ChildItem .\.bin
+Get-ChildItem .\.bin-win
+```
+
+For diagnosis, check whether it works inside mise's environment:
+
+```powershell
+mise exec -- cinc-auditor --version
+```
+
+If this works while the direct command fails, check shell activation and
+PATH configuration.
+
+**MSYS2 is missing**
+
+Some Ruby dependencies require native build tools. If setup reports that
+MSYS2 is unavailable, run:
+
+```powershell
+mise exec -- ridk install
+```
+
+Follow the prompts to install MSYS2 and its development toolchain, then retry:
+
+```powershell
+mise run setup
+```
+
+If the installer attempts to download an unavailable MSYS2 release, install
+MSYS2 from https://www.msys2.org/ and then run:
+
+```powershell
+mise exec -- ridk install 3
+mise run setup
+```
+
+**Dependency installation fails**
+
+Capture the installation output for diagnosis:
+
+```powershell
+mise exec -- bundle install --jobs=1 --no-color > setup-log.txt 2>&1
+```
+
+Inspect the end of the log:
+
+```powershell
+Get-Content setup-log.txt -Tail 40
+```
+
+Resolve setup errors before running profile validation or assessments.
+
+**A profile input has no value**
+
+Inspect the named input in `inspec.yml` and the relevant controls. Supply an
+appropriate value through an input file or `--input` when required. Do not
+invent a value merely to suppress the warning.
+
+**InSpec treats an option as a profile name**
+
+Check the command's spacing. Options such as `--reporter=cli` and
+`--input-file=inputs.yml` must not contain a space between the two hyphens
+and the option name.
+
+Keep generated reports, setup logs, and machine-specific input files out of
+commits unless they are intentionally part of the contribution.
+
 
 ### Directly from Github
 

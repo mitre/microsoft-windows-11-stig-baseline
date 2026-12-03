@@ -1,0 +1,35 @@
+[tools]
+ruby = "3.4.13"
+
+[env]
+# Generate bundler binstubs into ./.bin on every `bundle install` and put them
+# on PATH. This lets `cinc-auditor <any flags>` run without a `bundle exec` or
+# `mise run` prefix while still resolving exactly what Gemfile.lock pins.
+# Dot-prefixed on purpose: `cinc-auditor archive` bundles every non-dotfile in
+# the profile directory, so a plain ./bin would ship binstubs to consumers.
+BUNDLE_BIN = ".bin"
+_.path = [".bin", ".bin-win"]
+
+[tasks.setup]
+description = "Install the Ruby packages listed in Gemfile"
+run = [
+  "bundle install",
+  # Keep the lockfile resolvable on every platform our devs and CI use, so that
+  # nobody's `bundle install` dirties Gemfile.lock just by being on a different
+  # OS. Re-adding an existing platform is a no-op, so this is safe every run.
+  "bundle lock --add-platform arm64-darwin x86_64-darwin x64-mingw-ucrt x86_64-linux aarch64-linux",
+]
+
+[tasks.lint]
+description = "Run the RuboCop linter over the profile"
+run = "rubocop --display-cop-names --no-color --parallel"
+
+[tasks.lint-fix]
+description = "Autocorrect safe RuboCop offenses"
+# --parallel is incompatible with --autocorrect, so it is omitted here.
+run = "rubocop --autocorrect --display-cop-names --no-color"
+
+[tasks.pre-commit]
+description = "Pre-commit checks: lint plus profile validation"
+depends = ["lint"]
+run = "cinc-auditor check ."

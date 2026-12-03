@@ -41,7 +41,6 @@ Note: An alternate encryption application may be used in lieu of BitLocker provi
     end
   else
     # Code needs to be worked on for Parsing the Output of the Command
-    bitlocker_status = JSON.parse(input('bitlocker_status').to_json)
     query = json({ command: 'Get-BitlockerVolume | Select ProtectionStatus | ConvertTo-Json' })
     describe 'Verify all Windows 11 information systems (including SIPRNET) employ BitLocker for full disk encryption.' do
       subject { query.params }

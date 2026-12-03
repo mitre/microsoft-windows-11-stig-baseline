@@ -1,0 +1,3 @@
+# Batch shims must keep CRLF endings in the working tree regardless of each
+# developer's core.autocrlf setting; cmd.exe can mis-parse LF-only batch files.
+*.bat text eol=crlf

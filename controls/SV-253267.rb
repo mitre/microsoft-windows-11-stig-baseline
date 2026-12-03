@@ -45,7 +45,7 @@ Remove any unnecessary non-system-created shares.'
   get.each do |share|
     loc_space = share.index(' ')
 
-    names = share[0..loc_space - 1]
+    names = share[0..(loc_space - 1)]
 
     share_names.push(names)
     path = share[9..50]
