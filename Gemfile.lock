@@ -652,9 +652,6 @@ GEM
       parser (>= 3.3.7.2)
       prism (>= 1.7)
       racc
-    rubocop-rake (0.7.1)
-      lint_roller (~> 1.1)
-      rubocop (>= 1.72.1)
     ruby-progressbar (1.13.0)
     ruby2_keywords (0.0.5)
     rubyntlm (0.6.8)
@@ -863,9 +860,7 @@ DEPENDENCIES
   cinc-auditor-bin!
   inspec!
   inspec-core!
-  rake
   rubocop
-  rubocop-rake
   test-kitchen
 
 BUNDLED WITH
